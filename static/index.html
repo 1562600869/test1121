@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社区图书馆借阅管理</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--primary:#2c5f2d;--primary-light:#4a8c4b;--bg:#f5f0e8;--card:#fff;--text:#2d2d2d;--muted:#888;--border:#ddd;--danger:#c0392b;--warning:#e67e22;--success:#27ae60;--radius:8px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--primary);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header h1{font-size:20px;font-weight:600;letter-spacing:1px}
+nav{display:flex;gap:4px}
+nav button{background:transparent;color:rgba(255,255,255,.8);border:none;padding:8px 16px;cursor:pointer;border-radius:var(--radius);font-size:14px;transition:all .2s}
+nav button:hover{background:rgba(255,255,255,.15);color:#fff}
+nav button.active{background:rgba(255,255,255,.2);color:#fff;font-weight:600}
+main{max-width:1100px;margin:24px auto;padding:0 16px}
+.page{display:none}
+.page.active{display:block}
+.card{background:var(--card);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card h2{font-size:18px;margin-bottom:16px;color:var(--primary);display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;transition:all .2s;font-family:inherit}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-light)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#e74c3c}
+.btn-warning{background:var(--warning);color:#fff}
+.btn-warning:hover{background:#f39c12}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover{background:#2ecc71}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-outline{background:transparent;border:1px solid var(--primary);color:var(--primary)}
+.btn-outline:hover{background:var(--primary);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border)}
+th{background:#f9f7f3;font-weight:600;color:var(--primary);white-space:nowrap}
+tr:hover td{background:#faf8f4}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:500}
+.badge-green{background:#d4edda;color:#155724}
+.badge-red{background:#f8d7da;color:#721c24}
+.badge-yellow{background:#fff3cd;color:#856404}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:13px;font-weight:500;color:var(--muted)}
+.form-group input,.form-group select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;transition:border .2s}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--primary)}
+.actions{display:flex;gap:8px;margin-top:16px}
+.toast{position:fixed;top:80px;right:24px;padding:12px 20px;border-radius:var(--radius);color:#fff;font-size:14px;z-index:999;animation:slideIn .3s;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.toast-success{background:var(--success)}
+.toast-error{background:var(--danger)}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.overdue-days{color:var(--danger);font-weight:700}
+.empty{text-align:center;padding:40px;color:var(--muted);font-size:15px}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center}
+.modal{background:var(--card);border-radius:var(--radius);padding:24px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.modal h3{margin-bottom:16px;color:var(--primary)}
+.modal .actions{justify-content:flex-end}
+.stat-bar{display:flex;gap:16px;margin-bottom:20px}
+.stat-item{flex:1;background:var(--card);border-radius:var(--radius);padding:16px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.stat-item .num{font-size:28px;font-weight:700;color:var(--primary)}
+.stat-item .label{font-size:13px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+<h1>📚 社区图书馆借阅管理</h1>
+<nav>
+<button class="active" onclick="showPage('books')">图书管理</button>
+<button onclick="showPage('borrow')">借阅登记</button>
+<button onclick="showPage('return')">归还登记</button>
+<button onclick="showPage('overdue')">逾期提醒</button>
+<button onclick="showPage('top5')">借阅排行</button>
+</nav>
+</header>
+
+<main>
+<div id="page-books" class="page active">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+<h2 style="margin:0">图书列表</h2>
+<button class="btn btn-primary" onclick="openBookModal()">+ 新增图书</button>
+</div>
+<div id="books-table"></div>
+</div>
+</div>
+
+<div id="page-borrow" class="page">
+<div class="card">
+<h2>借阅登记</h2>
+<div class="form-grid">
+<div class="form-group">
+<label>选择图书</label>
+<select id="borrow-book"><option value="">请选择</option></select>
+</div>
+<div class="form-group">
+<label>读者姓名</label>
+<input id="borrow-name" placeholder="请输入读者姓名">
+</div>
+<div class="form-group">
+<label>联系电话</label>
+<input id="borrow-phone" placeholder="请输入手机号">
+</div>
+<div class="form-group">
+<label>借阅日期</label>
+<input id="borrow-date" type="date">
+</div>
+<div class="form-group">
+<label>预计归还日期</label>
+<input id="borrow-return-date" type="date">
+</div>
+</div>
+<div class="actions">
+<button class="btn btn-primary" onclick="submitBorrow()">确认借出</button>
+</div>
+</div>
+<div class="card">
+<h2>借阅记录</h2>
+<div id="records-table"></div>
+</div>
+</div>
+
+<div id="page-return" class="page">
+<div class="card">
+<h2>归还登记</h2>
+<p style="color:var(--muted);margin-bottom:12px;font-size:14px">以下是未归还的借阅记录，点击"归还"按钮完成归还</p>
+<div id="return-table"></div>
+</div>
+</div>
+
+<div id="page-overdue" class="page">
+<div class="card">
+<h2>⚠️ 逾期未还提醒</h2>
+<div id="overdue-table"></div>
+</div>
+</div>
+
+<div id="page-top5" class="page">
+<div class="card">
+<h2>📊 本月借出次数 Top 5</h2>
+<div id="top5-content"></div>
+</div>
+</div>
+</main>
+
+<div id="book-modal" class="modal-overlay" style="display:none">
+<div class="modal">
+<h3 id="modal-title">新增图书</h3>
+<div class="form-grid">
+<div class="form-group">
+<label>书名 *</label>
+<input id="book-title" placeholder="请输入书名">
+</div>
+<div class="form-group">
+<label>作者 *</label>
+<input id="book-author" placeholder="请输入作者">
+</div>
+<div class="form-group">
+<label>ISBN</label>
+<input id="book-isbn" placeholder="选填">
+</div>
+<div class="form-group">
+<label>类型</label>
+<select id="book-category">
+<option value="文学">文学</option>
+<option value="历史">历史</option>
+<option value="科学">科学</option>
+<option value="社科">社科</option>
+<option value="艺术">艺术</option>
+<option value="其他">其他</option>
+</select>
+</div>
+<div class="form-group">
+<label>总复本数 *</label>
+<input id="book-copies" type="number" min="1" value="1">
+</div>
+</div>
+<div class="actions">
+<button class="btn btn-outline" onclick="closeBookModal()">取消</button>
+<button class="btn btn-primary" onclick="saveBook()">保存</button>
+</div>
+</div>
+</div>
+
+<div id="history-modal" class="modal-overlay" style="display:none">
+<div class="modal" style="max-width:650px">
+<h3 id="history-title">借阅历史</h3>
+<div id="history-content"></div>
+<div class="actions" style="justify-content:flex-end;margin-top:16px">
+<button class="btn btn-outline" onclick="closeHistoryModal()">关闭</button>
+</div>
+</div>
+</div>
+
+<script>
+var editingBookId = null;
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(function(b) { b.classList.remove('active'); });
+  var btns = document.querySelectorAll('nav button');
+  var map = { books: 0, borrow: 1, 'return': 2, overdue: 3, top5: 4 };
+  btns[map[name]].classList.add('active');
+  if (name === 'books') loadBooks();
+  if (name === 'borrow') { loadBorrowBooks(); loadRecords(); }
+  if (name === 'return') loadReturnList();
+  if (name === 'overdue') loadOverdue();
+  if (name === 'top5') loadTop5();
+}
+
+function toast(msg, type) {
+  var el = document.createElement('div');
+  el.className = 'toast toast-' + (type || 'success');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(function() { el.remove(); }, 2500);
+}
+
+function api(method, path, body) {
+  var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  return fetch('/api' + path, opts).then(function(r) { return r.json(); });
+}
+
+function formatDate(d) {
+  if (!d) return '-';
+  return d;
+}
+
+function loadBooks() {
+  api('GET', '/books').then(function(books) {
+    var html = '';
+    if (books.length === 0) {
+      html = '<div class="empty">暂无图书，请点击"新增图书"添加</div>';
+    } else {
+      html = '<table><thead><tr><th>ID</th><th>书名</th><th>作者</th><th>ISBN</th><th>类型</th><th>总数</th><th>可借</th><th>操作</th></tr></thead><tbody>';
+      books.forEach(function(b) {
+        var avBadge = b.available_copies > 0
+          ? '<span class="badge badge-green">' + b.available_copies + '</span>'
+          : '<span class="badge badge-red">0</span>';
+        html += '<tr>'
+          + '<td>' + b.id + '</td>'
+          + '<td>' + esc(b.title) + '</td>'
+          + '<td>' + esc(b.author) + '</td>'
+          + '<td>' + esc(b.isbn || '-') + '</td>'
+          + '<td><span class="badge badge-yellow">' + esc(b.category) + '</span></td>'
+          + '<td>' + b.total_copies + '</td>'
+          + '<td>' + avBadge + '</td>'
+          + '<td>'
+          + '<button class="btn btn-sm btn-outline" onclick="viewHistory(' + b.id + ',\'' + esc(b.title).replace(/'/g, "\\'") + '\')">历史</button> '
+          + '<button class="btn btn-sm btn-primary" onclick="editBook(' + b.id + ')">编辑</button> '
+          + '<button class="btn btn-sm btn-danger" onclick="deleteBook(' + b.id + ')">删除</button>'
+          + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('books-table').innerHTML = html;
+  });
+}
+
+function esc(s) {
+  var d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function openBookModal(book) {
+  editingBookId = book ? book.id : null;
+  document.getElementById('modal-title').textContent = book ? '编辑图书' : '新增图书';
+  document.getElementById('book-title').value = book ? book.title : '';
+  document.getElementById('book-author').value = book ? book.author : '';
+  document.getElementById('book-isbn').value = book ? book.isbn : '';
+  document.getElementById('book-category').value = book ? book.category : '其他';
+  document.getElementById('book-copies').value = book ? book.total_copies : 1;
+  document.getElementById('book-modal').style.display = 'flex';
+}
+
+function closeBookModal() {
+  document.getElementById('book-modal').style.display = 'none';
+  editingBookId = null;
+}
+
+function saveBook() {
+  var title = document.getElementById('book-title').value.trim();
+  var author = document.getElementById('book-author').value.trim();
+  var isbn = document.getElementById('book-isbn').value.trim();
+  var category = document.getElementById('book-category').value;
+  var copies = parseInt(document.getElementById('book-copies').value) || 1;
+  if (!title || !author) { toast('书名和作者为必填项', 'error'); return; }
+  if (copies < 1) { toast('复本数至少为1', 'error'); return; }
+  var data = { title: title, author: author, isbn: isbn, category: category, total_copies: copies };
+  if (editingBookId) {
+    api('PUT', '/books/' + editingBookId, data).then(function(r) {
+      if (r.error) { toast(r.error, 'error'); return; }
+      toast('图书更新成功');
+      closeBookModal();
+      loadBooks();
+    });
+  } else {
+    api('POST', '/books', data).then(function(r) {
+      if (r.error) { toast(r.error, 'error'); return; }
+      toast('图书添加成功');
+      closeBookModal();
+      loadBooks();
+    });
+  }
+}
+
+function editBook(id) {
+  api('GET', '/books').then(function(books) {
+    var book = books.find(function(b) { return b.id === id; });
+    if (book) openBookModal(book);
+  });
+}
+
+function deleteBook(id) {
+  if (!confirm('确定要删除此图书吗？有未归还记录的图书无法删除。')) return;
+  api('DELETE', '/books/' + id).then(function(r) {
+    if (r.error) { toast(r.error, 'error'); return; }
+    toast('删除成功');
+    loadBooks();
+  });
+}
+
+function viewHistory(bookId, bookTitle) {
+  document.getElementById('history-title').textContent = '《' + bookTitle + '》借阅历史';
+  api('GET', '/books/' + bookId + '/history').then(function(records) {
+    var html = '';
+    if (records.length === 0) {
+      html = '<div class="empty">暂无借阅记录</div>';
+    } else {
+      html = '<table><thead><tr><th>读者</th><th>电话</th><th>借出日期</th><th>预计归还</th><th>实际归还</th><th>状态</th></tr></thead><tbody>';
+      records.forEach(function(r) {
+        var status = r.returned
+          ? '<span class="badge badge-green">已归还</span>'
+          : '<span class="badge badge-red">借出中</span>';
+        html += '<tr>'
+          + '<td>' + esc(r.reader_name) + '</td>'
+          + '<td>' + esc(r.reader_phone) + '</td>'
+          + '<td>' + formatDate(r.borrow_date) + '</td>'
+          + '<td>' + formatDate(r.expected_return_date) + '</td>'
+          + '<td>' + formatDate(r.actual_return_date) + '</td>'
+          + '<td>' + status + '</td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('history-content').innerHTML = html;
+    document.getElementById('history-modal').style.display = 'flex';
+  });
+}
+
+function closeHistoryModal() {
+  document.getElementById('history-modal').style.display = 'none';
+}
+
+function loadBorrowBooks() {
+  api('GET', '/books').then(function(books) {
+    var sel = document.getElementById('borrow-book');
+    sel.innerHTML = '<option value="">请选择</option>';
+    books.forEach(function(b) {
+      if (b.available_copies > 0) {
+        sel.innerHTML += '<option value="' + b.id + '">' + esc(b.title) + ' (可借:' + b.available_copies + ')</option>';
+      }
+    });
+  });
+  var today = new Date().toISOString().slice(0, 10);
+  document.getElementById('borrow-date').value = today;
+  var maxDate = new Date();
+  maxDate.setDate(maxDate.getDate() + 30);
+  document.getElementById('borrow-return-date').value = maxDate.toISOString().slice(0, 10);
+  document.getElementById('borrow-return-date').max = maxDate.toISOString().slice(0, 10);
+}
+
+document.getElementById('borrow-date').addEventListener('change', function() {
+  var d = new Date(this.value);
+  d.setDate(d.getDate() + 30);
+  document.getElementById('borrow-return-date').max = d.toISOString().slice(0, 10);
+  var cur = document.getElementById('borrow-return-date').value;
+  if (cur && new Date(cur) > d) {
+    document.getElementById('borrow-return-date').value = d.toISOString().slice(0, 10);
+  }
+});
+
+function submitBorrow() {
+  var bookId = document.getElementById('borrow-book').value;
+  var name = document.getElementById('borrow-name').value.trim();
+  var phone = document.getElementById('borrow-phone').value.trim();
+  var borrowDate = document.getElementById('borrow-date').value;
+  var returnDate = document.getElementById('borrow-return-date').value;
+  if (!bookId) { toast('请选择图书', 'error'); return; }
+  if (!name) { toast('请输入读者姓名', 'error'); return; }
+  if (!phone) { toast('请输入联系电话', 'error'); return; }
+  if (!borrowDate) { toast('请选择借阅日期', 'error'); return; }
+  if (!returnDate) { toast('请选择预计归还日期', 'error'); return; }
+  var bd = new Date(borrowDate);
+  var rd = new Date(returnDate);
+  var diff = (rd - bd) / (1000 * 60 * 60 * 24);
+  if (diff <= 0) { toast('归还日期必须晚于借阅日期', 'error'); return; }
+  if (diff > 30) { toast('借阅期限最长30天', 'error'); return; }
+  api('POST', '/borrow', {
+    book_id: parseInt(bookId),
+    reader_name: name,
+    reader_phone: phone,
+    borrow_date: borrowDate,
+    expected_return_date: returnDate
+  }).then(function(r) {
+    if (r.error) { toast(r.error, 'error'); return; }
+    toast('借阅成功');
+    document.getElementById('borrow-name').value = '';
+    document.getElementById('borrow-phone').value = '';
+    loadBorrowBooks();
+    loadRecords();
+  });
+}
+
+function loadRecords() {
+  api('GET', '/records').then(function(records) {
+    var html = '';
+    if (records.length === 0) {
+      html = '<div class="empty">暂无借阅记录</div>';
+    } else {
+      html = '<table><thead><tr><th>ID</th><th>书名</th><th>读者</th><th>电话</th><th>借出日期</th><th>预计归还</th><th>状态</th></tr></thead><tbody>';
+      records.forEach(function(r) {
+        var status = r.returned
+          ? '<span class="badge badge-green">已归还</span>'
+          : '<span class="badge badge-red">借出中</span>';
+        html += '<tr>'
+          + '<td>' + r.id + '</td>'
+          + '<td>' + esc(r.title) + '</td>'
+          + '<td>' + esc(r.reader_name) + '</td>'
+          + '<td>' + esc(r.reader_phone) + '</td>'
+          + '<td>' + formatDate(r.borrow_date) + '</td>'
+          + '<td>' + formatDate(r.expected_return_date) + '</td>'
+          + '<td>' + status + '</td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('records-table').innerHTML = html;
+  });
+}
+
+function loadReturnList() {
+  api('GET', '/records').then(function(records) {
+    var pending = records.filter(function(r) { return !r.returned; });
+    var html = '';
+    if (pending.length === 0) {
+      html = '<div class="empty">当前没有未归还的借阅记录</div>';
+    } else {
+      html = '<table><thead><tr><th>记录ID</th><th>书名</th><th>读者</th><th>电话</th><th>借出日期</th><th>预计归还</th><th>操作</th></tr></thead><tbody>';
+      pending.forEach(function(r) {
+        var isOverdue = new Date(r.expected_return_date) < new Date();
+        html += '<tr>'
+          + '<td>' + r.id + '</td>'
+          + '<td>' + esc(r.title) + '</td>'
+          + '<td>' + esc(r.reader_name) + '</td>'
+          + '<td>' + esc(r.reader_phone) + '</td>'
+          + '<td>' + formatDate(r.borrow_date) + '</td>'
+          + '<td>' + (isOverdue ? '<span class="overdue-days">' + formatDate(r.expected_return_date) + '</span>' : formatDate(r.expected_return_date)) + '</td>'
+          + '<td><button class="btn btn-sm btn-success" onclick="returnBook(' + r.id + ')">归还</button></td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('return-table').innerHTML = html;
+  });
+}
+
+function returnBook(recordId) {
+  if (!confirm('确认归还此图书？')) return;
+  api('POST', '/return', { record_id: recordId }).then(function(r) {
+    if (r.error) { toast(r.error, 'error'); return; }
+    toast('归还成功');
+    loadReturnList();
+  });
+}
+
+function loadOverdue() {
+  api('GET', '/overdue').then(function(records) {
+    var html = '';
+    if (records.length === 0) {
+      html = '<div class="empty">🎉 当前没有逾期未还的记录</div>';
+    } else {
+      html = '<table><thead><tr><th>书名</th><th>读者</th><th>电话</th><th>借出日期</th><th>预计归还</th><th>逾期天数</th></tr></thead><tbody>';
+      records.forEach(function(r) {
+        var days = Math.ceil(r.overdue_days);
+        html += '<tr>'
+          + '<td>' + esc(r.title) + '</td>'
+          + '<td>' + esc(r.reader_name) + '</td>'
+          + '<td>' + esc(r.reader_phone) + '</td>'
+          + '<td>' + formatDate(r.borrow_date) + '</td>'
+          + '<td>' + formatDate(r.expected_return_date) + '</td>'
+          + '<td><span class="overdue-days">' + days + ' 天</span></td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('overdue-table').innerHTML = html;
+  });
+}
+
+function loadTop5() {
+  api('GET', '/top5').then(function(data) {
+    var html = '';
+    if (data.length === 0) {
+      html = '<div class="empty">本月暂无借阅数据</div>';
+    } else {
+      var maxCount = data[0].borrow_count;
+      html = '<table><thead><tr><th>排名</th><th>书名</th><th>作者</th><th>类型</th><th>借出次数</th><th>统计</th></tr></thead><tbody>';
+      data.forEach(function(item, idx) {
+        var pct = Math.round(item.borrow_count / maxCount * 100);
+        html += '<tr>'
+          + '<td><strong>' + (idx + 1) + '</strong></td>'
+          + '<td>' + esc(item.title) + '</td>'
+          + '<td>' + esc(item.author) + '</td>'
+          + '<td><span class="badge badge-yellow">' + esc(item.category) + '</span></td>'
+          + '<td><strong>' + item.borrow_count + '</strong></td>'
+          + '<td style="width:200px"><div style="background:#eee;border-radius:4px;height:18px;overflow:hidden"><div style="background:var(--primary);height:100%;width:' + pct + '%;border-radius:4px"></div></div></td>'
+          + '</tr>';
+      });
+      html += '</tbody></table>';
+    }
+    document.getElementById('top5-content').innerHTML = html;
+  });
+}
+
+loadBooks();
+</script>
+</body>
+</html>
